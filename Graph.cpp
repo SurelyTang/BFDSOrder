@@ -760,6 +760,15 @@ void Graph::BFDSOrder(vector<int>& retorder) {
     visited[start_vertex] = true;
     retorder[start_vertex] = new_id++;
 
+
+    for (int i = 0; i < vsize; ++i) {
+        if (graph[i].outdegree <= 1 && i != start_vertex) {
+            visited[i] = true;
+            deferred_low_degree.push_back(i);
+            
+        }
+    }
+
     // 步骤2：迭代处理活跃顶点，实现广度优先+入度排序
     while (!current_active.empty()) {
         // 子步骤2.1：对当前活跃顶点按入度降序排序（核心：入度第二优先级）
@@ -785,9 +794,10 @@ void Graph::BFDSOrder(vector<int>& retorder) {
                 int v = outedge[j]; // v是u的出邻居（原顶点ID）
                 if (!visited[v]) {
                     visited[v] = true;
-                    const int degree = graph[v].outdegree;
-                    if (degree == 1 || degree == 2) {
-                        deferred_low_degree.push_back(v); // 低度数顶点延后处理
+                    const int outdeg = graph[v].outdegree; // 仅看出度
+                    if (outdeg <= 1) { // 出度1延后分配
+                        deferred_low_degree.push_back(v);
+                        //cout<<"defer low degree vertex: "<<v<<endl;
                     } else {
                         retorder[v] = new_id++; // 分配连续新ID
                         next_active.push_back(v);
@@ -800,10 +810,6 @@ void Graph::BFDSOrder(vector<int>& retorder) {
         current_active.swap(next_active); // 高效交换vector，避免拷贝
     }
 
-    // 先处理遍历过程中延后的低度数顶点
-    for (int v : deferred_low_degree) {
-        retorder[v] = new_id++;
-    }
 
     // 步骤3：处理孤立顶点（未被BFS遍历到的顶点）
     for (int i = 0; i < vsize; ++i) {
@@ -812,6 +818,11 @@ void Graph::BFDSOrder(vector<int>& retorder) {
         }
     }
 
+    // 处理遍历过程中延后的低度数顶点
+    for (int v : deferred_low_degree) {
+        retorder[v] = new_id++;
+    }
+    
     // 验证：确保所有顶点都分配了新ID
 #ifndef Release
     for (int i = 0; i < vsize; ++i) {
