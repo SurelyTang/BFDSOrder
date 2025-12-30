@@ -244,8 +244,8 @@ void Graph::writeGraph(ostream& out) {
 }
 
 void Graph::PrintReOrderedGraph(const vector<int>& order) {
-    ofstream out((name + "_BFDSorder.txt").c_str());
-
+    ofstream out(("/data/"+name + "_BFDSorder.txt").c_str());
+    cout <<  "Output file: " << "/data/"+name + "_BFDSorder.txt" << endl;
     //vector<int>().swap(inedge);
 
     vector< vector<int> > ReOrderedGraph(vsize);
@@ -735,6 +735,8 @@ void Graph::BFDSOrder(vector<int>& retorder) {
     retorder.clear();
     retorder.resize(vsize, -1); // 初始化：原顶点ID -> 新ID映射，-1表示未分配
     vector<bool> visited(vsize, false); // 标记顶点是否已访问
+    vector<int> deferred_low_degree; // 度数为1或2的顶点，延后分配ID
+    deferred_low_degree.reserve(vsize);
     int new_id = 0;
 
     // 步骤1：找到入度最大的顶点作为起始顶点
@@ -783,14 +785,24 @@ void Graph::BFDSOrder(vector<int>& retorder) {
                 int v = outedge[j]; // v是u的出邻居（原顶点ID）
                 if (!visited[v]) {
                     visited[v] = true;
-                    retorder[v] = new_id++; // 分配连续新ID
-                    next_active.push_back(v);
+                    const int degree = graph[v].outdegree;
+                    if (degree == 1 || degree == 2) {
+                        deferred_low_degree.push_back(v); // 低度数顶点延后处理
+                    } else {
+                        retorder[v] = new_id++; // 分配连续新ID
+                        next_active.push_back(v);
+                    }
                 }
             }
         }
 
         // 切换到下一轮活跃顶点
         current_active.swap(next_active); // 高效交换vector，避免拷贝
+    }
+
+    // 先处理遍历过程中延后的低度数顶点
+    for (int v : deferred_low_degree) {
+        retorder[v] = new_id++;
     }
 
     // 步骤3：处理孤立顶点（未被BFS遍历到的顶点）
