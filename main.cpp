@@ -9,11 +9,12 @@ int main() {
     Graph g;
 
     // 2. 读取 soc-LiveJournal1.txt 图文件（替换为你的文件路径）
-    string graph_path = "/home/tangxl/SOWalker/Dataset/soc-LiveJournal1.txt";
-    //string graph_path = "/home/tangxl/SOWalker/Dataset/twitter_tv.net";
+    string graph_path = "/home/tangxl/data/soc-LiveJournal1.txt";
+    //string graph_path = "/home/tangxl/data/twitter_tv.net";
     cout << "Reading graph file: " << graph_path << endl;
     g.readGraph(graph_path);
-    g.setFilename("soc-LiveJournal1_bfds"); // 输出文件名前缀
+    g.setFilename("soc-LiveJournal1"); // 输出文件名前缀
+    //g.setFilename("twitter_tv"); // 输出文件名前缀
 
     // 3. 执行 BFDS 排序（核心步骤）
     vector<int> bfds_order;

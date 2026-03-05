@@ -244,8 +244,8 @@ void Graph::writeGraph(ostream& out) {
 }
 
 void Graph::PrintReOrderedGraph(const vector<int>& order) {
-    ofstream out(("/data/"+name + "_BFDSorder.txt").c_str());
-    cout <<  "Output file: " << "/data/"+name + "_BFDSorder.txt" << endl;
+    ofstream out(("/dawn/mount/tmpdata/"+name + "_BFDSorder.txt").c_str());
+    cout <<  "Output file: " +name + "_BFDSorder.txt" << endl;
     //vector<int>().swap(inedge);
 
     vector< vector<int> > ReOrderedGraph(vsize);
@@ -257,12 +257,12 @@ void Graph::PrintReOrderedGraph(const vector<int>& order) {
             v = order[outedge[j]];
             ReOrderedGraph[u].push_back(v);
         }
-        sort(ReOrderedGraph[u].begin(), ReOrderedGraph[u].end());
+        //sort(ReOrderedGraph[u].begin(), ReOrderedGraph[u].end());
     }
 
     for (int u = 0; u < vsize; u++) {
         for (int j = 0; j < ReOrderedGraph[u].size(); j++) {
-            out << u << '\t' << ReOrderedGraph[u][j] << endl;
+            out << u << '\t' << ReOrderedGraph[u][j] << '\n';
         }
     }
     out.close();
@@ -768,48 +768,93 @@ void Graph::BFDSOrder(vector<int>& retorder) {
             
         }
     }
+    for (int i = 0; i < vsize; ++i){ 
+        // 步骤2：迭代处理活跃顶点，实现广度优先+入度排序
+        while (!current_active.empty()) {
+            // 子步骤2.1：对当前活跃顶点按入度降序排序（核心：入度第二优先级）
+            int max_degree_in_active = -1;
+            int min_degree_in_active = INT_MAX;
+            for(int u : current_active) {
+                max_degree_in_active = max(max_degree_in_active, graph[u].indegree+graph[u].outdegree);
+                min_degree_in_active = min(min_degree_in_active, graph[u].indegree+graph[u].outdegree);
+            }
+            vector<int> degree_buckets(5); // 4个桶：0-25%、25-50%、50-75%、75-100%
+            degree_buckets[0]= INT_MAX;
+            degree_buckets[1]= int (min_degree_in_active + (max_degree_in_active - min_degree_in_active)  / 4);
+            degree_buckets[2]= int (min_degree_in_active + (max_degree_in_active - min_degree_in_active)  / 2);
+            degree_buckets[3]= int (min_degree_in_active + (max_degree_in_active - min_degree_in_active)  * 3 / 4);
+            degree_buckets[4]= 0;
 
-    // 步骤2：迭代处理活跃顶点，实现广度优先+入度排序
-    while (!current_active.empty()) {
-        // 子步骤2.1：对当前活跃顶点按入度降序排序（核心：入度第二优先级）
-        sort(current_active.begin(), current_active.end(),
-             [&](int a, int b) {
-                 // 入度大的顶点优先；入度相同则按原ID排序（保证稳定性）
-                 if (graph[a].indegree != graph[b].indegree) {
-                     return graph[a].indegree > graph[b].indegree;
-                 } else {
-                     return a < b;
-                 }
-             });
 
-        vector<int> next_active; // 下一轮活跃顶点集合
-        next_active.reserve(vsize);
+            // sort(current_active.begin(), current_active.end(),
+            //      [&](int a, int b) {
+            //          // 入度大的顶点优先；入度相同则按原ID排序（保证稳定性）
+            //          if (graph[a].indegree != graph[b].indegree) {
+            //              return graph[a].indegree > graph[b].indegree;
+            //          } else {
+            //              return a < b;
+            //          }
+            //      });
 
-        // 子步骤2.2：遍历每个活跃顶点的出边，分配新ID
-        for (int u : current_active) {
-            // 遍历u的所有出邻居（从outedge中获取）
-            int out_start = graph[u].outstart;
-            int out_end = graph[u+1].outstart; // 利用outstart的连续性，避免计算outdegree
-            for (int j = out_start; j < out_end; ++j) {
-                int v = outedge[j]; // v是u的出邻居（原顶点ID）
-                if (!visited[v]) {
-                    visited[v] = true;
-                    const int outdeg = graph[v].outdegree; // 仅看出度
-                    if (outdeg <= 1) { // 出度1延后分配
-                        deferred_low_degree.push_back(v);
-                        //cout<<"defer low degree vertex: "<<v<<endl;
-                    } else {
-                        retorder[v] = new_id++; // 分配连续新ID
-                        next_active.push_back(v);
+            vector<int> next_active; // 下一轮活跃顶点集合
+            next_active.reserve(vsize);
+
+            // 子步骤2.2：遍历每个活跃顶点的出边，分配新ID
+            for(int t=0; t<4; t++)
+            {
+                int r=degree_buckets[t];
+                int l=degree_buckets[t+1];
+                for (int u : current_active) {
+                    // 遍历u的所有出邻居（从outedge中获取）
+                    int degree_u = graph[u].outdegree;
+                    if(degree_u >= l && degree_u < r){
+                        int out_start = graph[u].outstart;
+                        int out_end = graph[u+1].outstart; // 利用outstart的连续性，避免计算outdegree
+                        for (int j = out_start; j < out_end; ++j) {
+                            int v = outedge[j]; // v是u的出邻居（原顶点ID）
+                            if (!visited[v]) {
+                                visited[v] = true;
+                                const int outdeg = graph[v].outdegree; // 仅看出度
+                                if (outdeg <= 1) { // 出度1延后分配
+                                    deferred_low_degree.push_back(v);
+                                    //cout<<"defer low degree vertex: "<<v<<endl;
+                                } else {
+                                    retorder[v] = new_id++; // 分配连续新ID
+                                    next_active.push_back(v);
+                                    int out_start2 = graph[v].outstart;
+                                    int out_end2 = graph[v+1].outstart; 
+                                    //第二轮
+                                    for(int k = out_start2; k < out_end2; ++k) {
+                                        int w = outedge[k];
+                                        if (!visited[w] && graph[w].outdegree < degree_u) { // 仅将出度大于1的邻居加入下一轮活跃集合//这里可能出问题
+                                            visited[w] = true;
+                                            int outdeg2 = graph[w].outdegree; // 仅看出度
+                                            if (outdeg2 <= 1) { // 出度1延后分配
+                                                deferred_low_degree.push_back(w);
+                                                //cout<<"defer low degree vertex: "<<w<<endl;
+                                            } else {
+                                                retorder[w] = new_id++; // 分配连续新ID
+                                                next_active.push_back(w);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
+            // 切换到下一轮活跃顶点
+            current_active.swap(next_active); // 高效交换vector，避免拷贝
         }
-
-        // 切换到下一轮活跃顶点
-        current_active.swap(next_active); // 高效交换vector，避免拷贝
+        if(visited[i] == false){
+            visited[i] = true;
+            retorder[i] = new_id++;
+            current_active.push_back(i);
+        }else{
+            continue;
+        }
     }
-
 
     // 步骤3：处理孤立顶点（未被BFS遍历到的顶点）
     for (int i = 0; i < vsize; ++i) {
@@ -911,7 +956,7 @@ void Graph::OutDegreeBinning(const vector<int>& bfds_order, size_t min_bin_size,
 void Graph::IOEOrder(size_t min_bin_size, vector<int>& retorder) {
     vector<int> bfds_order;
     BFDSOrder(bfds_order); // 第一步：BFDS排序
-    OutDegreeBinning(bfds_order, min_bin_size, retorder); // 第二步：出度分箱
+    //OutDegreeBinning(bfds_order, min_bin_size, retorder); // 第二步：出度分箱
 }
 
 // -------------------------- 局部性分数计算 --------------------------
